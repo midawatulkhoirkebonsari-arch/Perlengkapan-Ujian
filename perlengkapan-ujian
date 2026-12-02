@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Perlengkapan Ujian ASAS / ASTS — Tahap 1</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+
+    .kop-cetak-img {
+      width: 100%;
+      max-height: 135px;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto 12px auto;
+      border-bottom: 2px solid #0f172a;
+      padding-bottom: 8px;
+    }
+    .kop-cetak-fallback {
+      border-bottom: 3px double #0f172a;
+      padding-bottom: 8px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .lembar-cetak {
+      background: #ffffff;
+      color: #0f172a;
+      padding: 24px 28px;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+
+    @media print {
+      body { background: #ffffff !important; }
+      .no-print { display: none !important; }
+      .lembar-cetak {
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
+      }
+      @page {
+        size: A4 portrait;
+        margin: 12mm;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+
+  <!-- Header Aplikasi Web (Logo Lembaga untuk tampilan web) -->
+  <header class="no-print bg-emerald-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-white p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+          <img id="logoWebImg" src="" alt="Logo Lembaga" class="w-full h-full object-contain hidden" />
+          <span id="logoWebTeks" class="text-emerald-900 font-extrabold text-sm">MDK</span>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold leading-tight">Perlengkapan Ujian ASAS / ASTS</h1>
+          <p id="subjudulWeb" class="text-xs text-emerald-200">Tahap 1 (Dokumen 1–4, Kop Surat & Arsip)</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="badgeKoneksi" class="text-xs px-2.5 py-1 rounded-full bg-emerald-800 text-emerald-100 border border-emerald-700">
+          Menghubungkan...
+        </span>
+        <button onclick="tarikDataSpreadsheet()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-700 hover:bg-emerald-600 transition">
+          ↻ Muat Ulang Sheet
+        </button>
+        <button onclick="simpanArsipUjian()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 transition">
+          💾 Arsipkan Tahun Ini
+        </button>
+        <button onclick="window.print()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white hover:bg-slate-100 text-emerald-950 transition">
+          🖨️ Cetak Lembar Ini
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Isi Utama -->
+  <main class="max-w-7xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Panel Kiri -->
+    <aside class="no-print lg:col-span-4 space-y-5">
+
+      <!-- Identitas Ujian & Upload Kop Surat Cetak -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <h2 class="text-sm font-bold text-slate-900 border-b pb-2">1. Pengaturan Ujian & Kop Surat Cetak</h2>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Jenis Ujian</label>
+            <select id="jenisUjian" onchange="renderDokumen()" class="w-full text-xs border rounded-lg px-2 py-1.5 bg-slate-50">
+              <option value="ASAS">ASAS</option>
+              <option value="ASTS">ASTS</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tahun Ajaran</label>
+            <input id="tahunAjaran" type="text" value="2026/2027" oninput="renderDokumen()" class="w-full text-xs border rounded-lg px-2 py-1.5 bg-slate-50" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Semester</label>
+            <select id="semesterUjian" onchange="renderDokumen()" class="w-full text-xs border rounded-lg px-2 py-1.5 bg-slate-50">
+              <option value="Ganjil">Ganjil</option>
+              <option value="Genap">Genap</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tanggal SK / Mulai</label>
+          <input id="tglMulai" type="date" value="2026-12-07" onchange="renderDokumen()" class="w-full text-xs border rounded-lg px-2 py-1.5 bg-slate-50" />
+        </div>
+
+        <!-- Upload Kop Surat Khusus Cetak -->
+        <div class="pt-1">
+          <label class="block text-[11px] font-semibold text-slate-700 mb-1">
+            Upload Gambar Kop Surat (Atas Lembar Cetak)
+          </label>
+          <input type="file" id="fileKopSurat" accept="image/*" onchange="uploadKopSurat(event)"
+            class="block w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-800 hover:file:bg-emerald-100 border rounded-lg p-1" />
+          <div class="flex items-center justify-between mt-1.5">
+            <span id="statusKop" class="text-[11px] text-slate-500">Belum upload gambar kop (pakai kop cadangan)</span>
+            <button type="button" onclick="resetKopSurat()" class="text-[11px] text-rose-600 hover:underline">Hapus Kop</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Arsip Digital per Tahun -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <h2 class="text-sm font-bold text-slate-900 border-b pb-2">2. Arsip Digital per Tahun</h2>
+        <div class="flex gap-2">
+          <select id="selectArsip" class="flex-1 text-xs border rounded-lg px-2 py-1.5 bg-slate-50">
+            <option value="">-- Pilih Arsip Tersimpan --</option>
+          </select>
+          <button onclick="bukaArsip()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white">
+            Buka
+          </button>
+        </div>
+      </div>
+
+      <!-- Menu Dokumen Tahap 1 (No. 1 - 4) -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2">
+        <h2 class="text-sm font-bold text-slate-900 border-b pb-2 mb-2">3. Dokumen Tahap 1 (No. 1–4)</h2>
+        <div id="menuDokumen" class="space-y-1.5"></div>
+        <p class="text-[11px] text-slate-400 pt-2">Dokumen No. 5–16 akan ditambahkan pada tahap berikutnya.</p>
+      </div>
+
+    </aside>
+
+    <!-- Panel Kanan: Editor Khusus + Lembar Cetak -->
+    <section class="lg:col-span-8 space-y-5">
+      <div id="editorKhusus" class="no-print bg-white rounded-xl border border-slate-200 p-4 shadow-sm hidden"></div>
+      <div id="lembarCetak" class="lembar-cetak"></div>
+    </section>
+
+  </main>
+
+  <script>
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbwz_Zo0zr3RsrS1Hwww8ebyp7Gil5Q18MiEvzFEa3EGCdfy7T1t0stITjkOgIUFluqH/exec";
+
+    const DOKUMEN_TAHAP_1 = [
+      { id: 1, nama: "SK Panitia Ujian" },
+      { id: 2, nama: "Program Kerja Panitia" },
+      { id: 3, nama: "Agenda Kegiatan" },
+      { id: 4, nama: "Jadwal ASAS / ASTS (Upload Kurikulum)" }
+    ];
+
+    let state = {
+      docAktif: 1,
+      gasUrl: localStorage.getItem("MIDK_GAS_URL") || DEFAULT_GAS_URL,
+      kopSurat: localStorage.getItem("MIDK_KOP_SURAT") || "",
+      lembaga: {
+        nama: "MI DA'WATUL KHOIR KEBONSARI",
+        nsm: "",
+        npsn: "",
+        alamat: "Kebonsari, Kec. Sumbersuko, Kab. Lumajang",
+        kecamatan: "Sumbersuko",
+        kabupaten: "Lumajang",
+        kepala: "ACHMAD TAUFIQ",
+        logoDrive: ""
+      },
+      pegawai: [
+        { nama: "ACHMAD TAUFIQ", jabatan: "Penanggung Jawab / Kepala Madrasah" },
+        { nama: "IRVAN", jabatan: "Ketua Panitia" },
+        { nama: "YANTO", jabatan: "Sekretaris" },
+        { nama: "SITI FAKHRUDIAH", jabatan: "Bendahara & Perlengkapan" }
+      ],
+      jadwalUpload: {
+        namaFile: "",
+        tipeFile: "",
+        dataUrl: "",
+        catatan: "Jadwal dari Bagian Kurikulum"
+      },
+      arsip: JSON.parse(localStorage.getItem("MIDK_ARSIP_UJIAN") || "[]")
+    };
+
+    function driveKeThumbnail(url) {
+      if (!url) return "";
+      const match = url.match(/\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (match && match[1]) {
+        return `https://drive.google.com/thumbnail?id=${match[1]}&sz=w300`;
+      }
+      return url;
+    }
+
+    function renderLogoWeb() {
+      const img = document.getElementById("logoWebImg");
+      const teks = document.getElementById("logoWebTeks");
+      const sub = document.getElementById("subjudulWeb");
+      sub.textContent = `${state.lembaga.nama} — Tahap 1 (Dokumen 1–4)`;
+
+      const urlLogo = driveKeThumbnail(state.lembaga.logoDrive);
+      if (urlLogo) {
+        img.src = urlLogo;
+        img.classList.remove("hidden");
+        teks.classList.add("hidden");
+      } else {
+        img.classList.add("hidden");
+        teks.classList.remove("hidden");
+      }
+    }
+
+    function renderKopSurat() {
+      const jenis = document.getElementById("jenisUjian").value;
+      const ta = document.getElementById("tahunAjaran").value;
+      const sem = document.getElementById("semesterUjian").value;
+
+      if (state.kopSurat) {
+        return `<img src="${state.kopSurat}" alt="Kop Surat" class="kop-cetak-img" />`;
+      }
+
+      const logoSrc = driveKeThumbnail(state.lembaga.logoDrive);
+      const kodeLembaga = [
+        state.lembaga.nsm ? `NSM: ${state.lembaga.nsm}` : "",
+        state.lembaga.npsn ? `NPSN: ${state.lembaga.npsn}` : ""
+      ].filter(Boolean).join(" | ");
+
+      return `
+        <div class="kop-cetak-fallback">
+          ${logoSrc ? `<img src="${logoSrc}" alt="Logo" class="w-12 h-12 object-contain shrink-0" />` : ""}
+          <div class="flex-1 text-center">
+            <div class="text-base font-extrabold uppercase text-slate-950">${state.lembaga.nama}</div>
+            ${kodeLembaga ? `<div class="text-[11px] font-semibold text-slate-700">${kodeLembaga}</div>` : ""}
+            <div class="text-xs text-slate-600">${state.lembaga.alamat}</div>
+            <div class="text-[11px] font-bold text-emerald-950 mt-0.5">
+              PANITIA ${jenis} SEMESTER ${sem.toUpperCase()} — TAHUN PELAJARAN ${ta}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function uploadKopSurat(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        state.kopSurat = ev.target.result;
+        localStorage.setItem("MIDK_KOP_SURAT", state.kopSurat);
+        document.getElementById("statusKop").textContent = `Kop aktif: ${file.name}`;
+        renderDokumen();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetKopSurat() {
+      state.kopSurat = "";
+      localStorage.removeItem("MIDK_KOP_SURAT");
+      document.getElementById("fileKopSurat").value = "";
+      document.getElementById("statusKop").textContent = "Belum upload gambar kop (pakai kop cadangan)";
+      renderDokumen();
+    }
+
+    function uploadJadwal(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        state.jadwalUpload.namaFile = file.name;
+        state.jadwalUpload.tipeFile = file.type;
+        state.jadwalUpload.dataUrl = ev.target.result;
+        renderDokumen();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renderMenu() {
+      const wrap = document.getElementById("menuDokumen");
+      wrap.innerHTML = DOKUMEN_TAHAP_1.map(item => {
+        const aktif = item.id === state.docAktif;
+        return `
+          <button onclick="pilihDokumen(${item.id})"
+            class="w-full text-left px-3 py-2 rounded-lg text-xs font-medium flex items-center justify-between transition ${
+              aktif ? "bg-emerald-800 text-white font-semibold" : "bg-slate-50 hover:bg-slate-100 text-slate-700"
+            }">
+            <span><b>${item.id}.</b> ${item.nama}</span>
+            <span>${aktif ? "✓" : ""}</span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function pilihDokumen(id) {
+      state.docAktif = id;
+      renderMenu();
+      renderEditorKhusus();
+      renderDokumen();
+    }
+
+    function renderEditorKhusus() {
+      const box = document.getElementById("editorKhusus");
+      if (state.docAktif === 4) {
+        box.classList.remove("hidden");
+        box.innerHTML = `
+          <h3 class="text-xs font-bold uppercase text-emerald-900 mb-2">Upload File Jadwal dari Kurikulum (PDF / Gambar)</h3>
+          <div class="flex flex-wrap gap-2 items-center">
+            <input type="file" accept="application/pdf,image/*" onchange="uploadJadwal(event)"
+              class="text-xs border rounded-lg p-1.5 bg-slate-50" />
+            <input type="text" value="${state.jadwalUpload.catatan}"
+              oninput="state.jadwalUpload.catatan = this.value; renderDokumen();"
+              placeholder="Keterangan jadwal..." class="flex-1 min-w-[180px] text-xs border rounded-lg px-3 py-2" />
+          </div>
+        `;
+      } else {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+      }
+    }
+
+    function blokTtdKepala(tgl) {
+      return `
+        <div class="mt-8 flex justify-end">
+          <div class="w-60 text-center text-xs">
+            <div>${state.lembaga.kecamatan || "Sumbersuko"}, ${tgl}</div>
+            <div class="font-semibold mt-0.5">Kepala Madrasah,</div>
+            <div class="h-16"></div>
+            <div class="font-bold underline">${state.lembaga.kepala || "........................"}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDokumen() {
+      const jenis = document.getElementById("jenisUjian").value;
+      const ta = document.getElementById("tahunAjaran").value;
+      const sem = document.getElementById("semesterUjian").value;
+      const tgl = document.getElementById("tglMulai").value || "2026-12-07";
+      const kop = renderKopSurat();
+      let isi = "";
+
+      if (state.docAktif === 1) {
+        isi = `
+          <h2 class="text-center font-bold text-base uppercase underline">KEPUTUSAN KEPALA MADRASAH</h2>
+          <p class="text-center text-xs mb-4">Tentang Pembentukan Panitia ${jenis} Semester ${sem} Tahun Pelajaran ${ta}</p>
+          <p class="text-xs leading-relaxed mb-3">
+            Menimbang bahwa demi kelancaran dan ketertiban pelaksanaan ${jenis} Semester ${sem} Tahun Pelajaran ${ta} di ${state.lembaga.nama}, dipandang perlu menetapkan susunan panitia ujian.
+          </p>
+          <table class="w-full text-xs border-collapse border border-slate-800">
+            <thead>
+              <tr class="bg-slate-100">
+                <th class="border border-slate-800 p-2 w-10">No</th>
+                <th class="border border-slate-800 p-2 text-left">Nama Pegawai / Guru</th>
+                <th class="border border-slate-800 p-2 text-left">Jabatan / Tugas Kepanitiaan</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${state.pegawai.map((p, idx) => `
+                <tr>
+                  <td class="border border-slate-800 p-2 text-center">${idx + 1}</td>
+                  <td class="border border-slate-800 p-2 font-semibold">${p.nama}</td>
+                  <td class="border border-slate-800 p-2">${p.jabatan}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+          ${blokTtdKepala(tgl)}
+        `;
+      } else if (state.docAktif === 2) {
+        isi = `
+          <h2 class="text-center font-bold text-base uppercase underline mb-1">PROGRAM KERJA PANITIA ${jenis}</h2>
+          <p class="text-center text-xs mb-4">Semester ${sem} — Tahun Pelajaran ${ta}</p>
+          <table class="w-full text-xs border-collapse border border-slate-800">
+            <thead>
+              <tr class="bg-slate-100">
+                <th class="border border-slate-800 p-2 w-10">No</th>
+                <th class="border border-slate-800 p-2 text-left">Bidang Kerja</th>
+                <th class="border border-slate-800 p-2 text-left">Program & Uraian Kegiatan</th>
+                <th class="border border-slate-800 p-2 text-left">Pelaksana</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td class="border border-slate-800 p-2 text-center">1</td><td class="border border-slate-800 p-2 font-semibold">Kesekretariatan</td><td class="border border-slate-800 p-2">Penyusunan SK panitia, kartu peserta, daftar hadir, berita acara & arsip ujian</td><td class="border border-slate-800 p-2">Sekretaris</td></tr>
+              <tr><td class="border border-slate-800 p-2 text-center">2</td><td class="border border-slate-800 p-2 font-semibold">Naskah & Jadwal</td><td class="border border-slate-800 p-2">Koordinasi jadwal kurikulum, penyiapan naskah soal & penggandaan</td><td class="border border-slate-800 p-2">Tim Kurikulum</td></tr>
+              <tr><td class="border border-slate-800 p-2 text-center">3</td><td class="border border-slate-800 p-2 font-semibold">Perlengkapan Ruang</td><td class="border border-slate-800 p-2">Penataan ruang ujian, denah duduk, nomor bangku & nomor ruang</td><td class="border border-slate-800 p-2">Sie Perlengkapan</td></tr>
+              <tr><td class="border border-slate-800 p-2 text-center">4</td><td class="border border-slate-800 p-2 font-semibold">Pengawasan & Pelaporan</td><td class="border border-slate-800 p-2">Pengaturan jadwal pengawas, ketertiban ruang, rekap & arsip tahunan</td><td class="border border-slate-800 p-2">Ketua Panitia</td></tr>
+            </tbody>
+          </table>
+          ${blokTtdKepala(tgl)}
+        `;
+      } else if (state.docAktif === 3) {
+        isi = `
+          <h2 class="text-center font-bold text-base uppercase underline mb-1">AGENDA KEGIATAN ${jenis}</h2>
+          <p class="text-center text-xs mb-4">Semester ${sem} — Tahun Pelajaran ${ta}</p>
+          <table class="w-full text-xs border-collapse border border-slate-800">
+            <thead>
+              <tr class="bg-slate-100">
+                <th class="border border-slate-800 p-2 w-10">No</th>
+                <th class="border border-slate-800 p-2 text-left">Kegiatan</th>
+                <th class="border border-slate-800 p-2 text-left">Waktu Pelaksanaan</th>
+                <th class="border border-slate-800 p-2 text-left">Keterangan</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td class="border border-slate-800 p-2 text-center">1</td><td class="border border-slate-800 p-2">Rapat Koordinasi & Penerbitan SK Panitia</td><td class="border border-slate-800 p-2">Sebelum Hari H</td><td class="border border-slate-800 p-2">Penetapan panitia</td></tr>
+              <tr><td class="border border-slate-800 p-2 text-center">2</td><td class="border border-slate-800 p-2">Penerimaan Jadwal & Naskah dari Kurikulum</td><td class="border border-slate-800 p-2">H-7 Pelaksanaan</td><td class="border border-slate-800 p-2">Cek kelengkapan</td></tr>
+              <tr><td class="border border-slate-800 p-2 text-center">3</td><td class="border border-slate-800 p-2">Penataan Ruang, Nomor Bangku & Denah</td><td class="border border-slate-800 p-2">H-1 Pelaksanaan</td><td class="border border-slate-800 p-2">Siap ujian</td></tr>
+              <tr><td class="border border-slate-800 p-2 text-center">4</td><td class="border border-slate-800 p-2">Pelaksanaan ${jenis}</td><td class="border border-slate-800 p-2">Mulai ${tgl}</td><td class="border border-slate-800 p-2">Sesuai jadwal</td></tr>
+              <tr><td class="border border-slate-800 p-2 text-center">5</td><td class="border border-slate-800 p-2">Pengarsipan Digital Tahunan</td><td class="border border-slate-800 p-2">Selesai Ujian</td><td class="border border-slate-800 p-2">Simpan ke Arsip Ujian</td></tr>
+            </tbody>
+          </table>
+          ${blokTtdKepala(tgl)}
+        `;
+      } else if (state.docAktif === 4) {
+        let tampilanJadwal = `
+          <div class="p-8 border-2 border-dashed border-slate-300 rounded-xl text-center text-xs text-slate-500">
+            Belum ada file jadwal yang di-upload. Gunakan tombol <b>Choose File</b> di atas untuk mengunggah file jadwal (PDF/Gambar) dari Kurikulum.
+          </div>
+        `;
+        if (state.jadwalUpload.dataUrl) {
+          if ((state.jadwalUpload.tipeFile || "").includes("pdf")) {
+            tampilanJadwal = `<iframe src="${state.jadwalUpload.dataUrl}" class="w-full h-[520px] border rounded-lg"></iframe>`;
+          } else {
+            tampilanJadwal = `<img src="${state.jadwalUpload.dataUrl}" alt="Jadwal Ujian" class="w-full max-h-[560px] object-contain mx-auto border rounded-lg" />`;
+          }
+        }
+        isi = `
+          <h2 class="text-center font-bold text-base uppercase underline mb-1">JADWAL ${jenis} (DOKUMEN KURIKULUM)</h2>
+          <p class="text-center text-xs text-slate-600 mb-3">
+            ${state.jadwalUpload.catatan} ${state.jadwalUpload.namaFile ? `— <b>${state.jadwalUpload.namaFile}</b>` : ""}
+          </p>
+          ${tampilanJadwal}
+        `;
+      }
+
+      document.getElementById("lembarCetak").innerHTML = `${kop}${isi}`;
+    }
+
+    function simpanArsipUjian() {
+      const jenis = document.getElementById("jenisUjian").value;
+      const ta = document.getElementById("tahunAjaran").value;
+      const sem = document.getElementById("semesterUjian").value;
+      const tglSimpan = new Date().toISOString().slice(0, 10);
+      const idArsip = `ARSIP-${ta.replace(/\//g, "-")}-${jenis}-${sem}-${Date.now().toString().slice(-4)}`;
+
+      const record = {
+        ID_Arsip: idArsip,
+        Tahun_Pelajaran: ta,
+        Jenis_Ujian: jenis,
+        Semester: sem,
+        Tanggal_Simpan: tglSimpan,
+        Data_JSON: JSON.stringify({
+          jenis, ta, sem,
+          tglMulai: document.getElementById("tglMulai").value,
+          kopSurat: state.kopSurat,
+          jadwalUpload: state.jadwalUpload,
+          pegawai: state.pegawai
+        })
+      };
+
+      state.arsip.unshift(record);
+      localStorage.setItem("MIDK_ARSIP_UJIAN", JSON.stringify(state.arsip));
+      muatSelectArsip();
+      alert(`Arsip tersimpan: ${idArsip}`);
+
+      if (state.gasUrl) {
+        fetch(state.gasUrl, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "simpanArsipUjian", payload: record })
+        }).catch(() => {});
+      }
+    }
+
+    function muatSelectArsip() {
+      const sel = document.getElementById("selectArsip");
+      sel.innerHTML = `<option value="">-- Pilih Arsip Tersimpan (${state.arsip.length}) --</option>` +
+        state.arsip.map((item, i) =>
+          `<option value="${i}">${item.Tahun_Pelajaran} | ${item.Jenis_Ujian} (${item.Semester}) — ${item.Tanggal_Simpan}</option>`
+        ).join("");
+    }
+
+    function bukaArsip() {
+      const idx = document.getElementById("selectArsip").value;
+      if (idx === "") return;
+      const rec = state.arsip[idx];
+      if (!rec) return;
+      try {
+        const d = JSON.parse(rec.Data_JSON);
+        document.getElementById("jenisUjian").value = d.jenis || "ASAS";
+        document.getElementById("tahunAjaran").value = d.ta || "2026/2027";
+        document.getElementById("semesterUjian").value = d.sem || "Ganjil";
+        if (d.tglMulai) document.getElementById("tglMulai").value = d.tglMulai;
+        if (d.kopSurat) {
+          state.kopSurat = d.kopSurat;
+          localStorage.setItem("MIDK_KOP_SURAT", d.kopSurat);
+          document.getElementById("statusKop").textContent = "Kop dimuat dari arsip";
+        }
+        if (d.jadwalUpload) state.jadwalUpload = d.jadwalUpload;
+        if (d.pegawai && d.pegawai.length) state.pegawai = d.pegawai;
+        renderEditorKhusus();
+        renderDokumen();
+        alert(`Arsip ${rec.ID_Arsip} berhasil dibuka.`);
+      } catch (e) {
+        alert("Data arsip tidak bisa dibaca.");
+      }
+    }
+
+    async function tarikDataSpreadsheet() {
+      const badge = document.getElementById("badgeKoneksi");
+      if (!state.gasUrl) {
+        badge.textContent = "Mode Lokal";
+        renderLogoWeb();
+        renderDokumen();
+        return;
+      }
+      try {
+        badge.textContent = "Menghubungkan...";
+        const res = await fetch(`${state.gasUrl}?action=getDataUjian`);
+        const data = await res.json();
+        if (data.ok) {
+          if (data.lembaga) state.lembaga = { ...state.lembaga, ...data.lembaga };
+          if (Array.isArray(data.pegawai) && data.pegawai.length) state.pegawai = data.pegawai;
+          if (Array.isArray(data.arsipUjian) && data.arsipUjian.length) {
+            state.arsip = data.arsipUjian;
+            localStorage.setItem("MIDK_ARSIP_UJIAN", JSON.stringify(state.arsip));
+            muatSelectArsip();
+          }
+          badge.textContent = "Terhubung Sheet";
+        } else {
+          badge.textContent = "Cek Sheet";
+        }
+      } catch (err) {
+        badge.textContent = "Offline / Cadangan";
+      }
+      renderLogoWeb();
+      renderEditorKhusus();
+      renderDokumen();
+    }
+
+    if (state.kopSurat) {
+      document.getElementById("statusKop").textContent = "Kop tersimpan dari sesi sebelumnya";
+    }
+    muatSelectArsip();
+    renderMenu();
+    renderLogoWeb();
+    renderEditorKhusus();
+    renderDokumen();
+    tarikDataSpreadsheet();
+  </script>
+</body>
+</html>
