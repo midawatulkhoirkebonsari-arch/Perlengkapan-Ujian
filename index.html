@@ -211,4 +211,863 @@
       { id: 3, nama: "Agenda Kegiatan", tahap: 1 },
       { id: 4, nama: "Jadwal ASAS / ASTS (Upload Kurikulum)", tahap: 1 },
       { id: 5, nama: "Daftar Peserta Ujian", tahap: 2 },
-      { id:
+      { id: 6, nama: "Kartu Peserta Ujian (Foto & Barcode)", tahap: 2 },
+      { id: 7, nama: "Daftar Hadir Peserta Ujian (1 Kelas / Lembar)", tahap: 2 },
+      { id: 8, nama: "Tata Tertib Peserta Ujian", tahap: 2 },
+      { id: 9, nama: "Daftar Siswa Mengikuti Ujian", tahap: 2 },
+      { id: 10, nama: "Jadwal Pengawas", tahap: 3 },
+      { id: 11, nama: "Daftar Hadir Pengawas", tahap: 3 },
+      { id: 12, nama: "Berita Acara Pelaksanaan Ujian", tahap: 3 }
+    ];
+
+    let state = {
+      docAktif: 7,
+      gasUrl: localStorage.getItem("MIDK_GAS_URL") || DEFAULT_GAS_URL,
+      kopSurat: localStorage.getItem("MIDK_KOP_SURAT") || "",
+      lembaga: {
+        nama: "MI DA'WATUL KHOIR KEBONSARI",
+        nsm: "",
+        npsn: "",
+        alamat: "Kebonsari, Kec. Sumbersuko, Kab. Lumajang",
+        kecamatan: "Sumbersuko",
+        kabupaten: "Lumajang",
+        kepala: "ACHMAD TAUFIQ",
+        logoDrive: ""
+      },
+      pegawai: [
+        { nama: "ACHMAD TAUFIQ", jabatan: "Kepala Madrasah" },
+        { nama: "IRVAN", jabatan: "Guru / Pengawas" },
+        { nama: "YANTO", jabatan: "Guru / Pengawas" },
+        { nama: "SITI FAKHRUDIAH", jabatan: "Guru / Pengawas" }
+      ],
+      siswa: [
+        { noInduk: "2021001", nama: "AHMAD FAUZI", nisn: "0151234501", kelas: "5A", status: "Aktif", foto: "", barcode: "2021001" },
+        { noInduk: "2021002", nama: "AISYAH PUTRI", nisn: "0151234502", kelas: "5A", status: "Aktif", foto: "", barcode: "2021002" },
+        { noInduk: "2021003", nama: "BIMA SAKTI", nisn: "0151234503", kelas: "5B", status: "Aktif", foto: "", barcode: "2021003" }
+      ],
+      tataTertib: [
+        "Peserta ujian wajib hadir di lingkungan madrasah minimal 15 menit sebelum ujian dimulai.",
+        "Peserta wajib membawa kartu peserta ujian dan alat tulis sendiri (tidak diperkenankan meminjam antarpeserta).",
+        "Tas, buku catatan, dan alat komunikasi diletakkan di tempat yang telah ditentukan oleh pengawas.",
+        "Peserta mengisi daftar hadir dan nomor peserta pada lembar jawaban dengan benar dan rapi.",
+        "Peserta dilarang bekerja sama, menyontek, atau membuat kegaduhan selama ujian berlangsung.",
+        "Peserta yang datang terlambat maksimal 15 menit dapat mengikuti ujian setelah melapor kepada panitia.",
+        "Peserta menyerahkan lembar jawaban kepada pengawas dan keluar ruangan setelah mendapat izin."
+      ],
+      jadwalUpload: {
+        namaFile: "",
+        tipeFile: "",
+        dataUrl: "",
+        catatan: "Jadwal dari Bagian Kurikulum"
+      },
+      beritaAcara: {
+        ruang: "Ruang 01",
+        mataPelajaran: "Matematika",
+        hariTanggal: "Senin, 07 Desember 2026",
+        waktu: "07.30 – 09.30 WIB",
+        jumlahTerdaftar: 20,
+        jumlahHadir: 20,
+        jumlahAbsen: 0,
+        noAbsen: "-",
+        catatanKejadian: "Pelaksanaan ujian berjalan tertib, aman, dan lancar tanpa kendala berarti."
+      },
+      arsip: JSON.parse(localStorage.getItem("MIDK_ARSIP_UJIAN") || "[]")
+    };
+
+    function driveKeThumbnail(url, sz = "w300") {
+      if (!url) return "";
+      const match = String(url).match(/\/d\/([a-zA-Z0-9_-]+)/) || String(url).match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (match && match[1]) {
+        return `https://drive.google.com/thumbnail?id=${match[1]}&sz=${sz}`;
+      }
+      return url;
+    }
+
+    function siswaAktifSemua() {
+      return state.siswa.filter(s => String(s.status || "Aktif").toLowerCase() === "aktif");
+    }
+
+    function siswaAktifTersaring() {
+      const kls = document.getElementById("filterKelas").value;
+      const aktif = siswaAktifSemua();
+      if (!kls || kls === "SEMUA") return aktif;
+      return aktif.filter(s => String(s.kelas || "").trim() === kls);
+    }
+
+    function isiFilterKelas() {
+      const sel = document.getElementById("filterKelas");
+      const nilaiLama = sel.value || "SEMUA";
+      const kelasUnik = [...new Set(
+        siswaAktifSemua()
+          .map(s => String(s.kelas || "").trim())
+          .filter(Boolean)
+      )].sort();
+
+      sel.innerHTML = `<option value="SEMUA">Semua Kelas Aktif</option>` +
+        kelasUnik.map(k => `<option value="${k}">Kelas ${k}</option>`).join("");
+
+      if ([...sel.options].some(o => o.value === nilaiLama)) {
+        sel.value = nilaiLama;
+      }
+    }
+
+    function renderLogoWeb() {
+      const img = document.getElementById("logoWebImg");
+      const teks = document.getElementById("logoWebTeks");
+      const sub = document.getElementById("subjudulWeb");
+      sub.textContent = `${state.lembaga.nama} — Tahap 3 (Dokumen 1–12)`;
+
+      const urlLogo = driveKeThumbnail(state.lembaga.logoDrive, "w300");
+      if (urlLogo) {
+        img.src = urlLogo;
+        img.classList.remove("hidden");
+        teks.classList.add("hidden");
+      } else {
+        img.classList.add("hidden");
+        teks.classList.remove("hidden");
+      }
+    }
+
+    function renderKopSurat() {
+      const jenis = document.getElementById("jenisUjian").value;
+      const ta = document.getElementById("tahunAjaran").value;
+      const sem = document.getElementById("semesterUjian").value;
+
+      if (state.kopSurat) {
+        return `<img src="${state.kopSurat}" alt="Kop Surat" class="kop-cetak-img" />`;
+      }
+
+      const logoSrc = driveKeThumbnail(state.lembaga.logoDrive, "w300");
+      const kodeLembaga = [
+        state.lembaga.nsm ? `NSM: ${state.lembaga.nsm}` : "",
+        state.lembaga.npsn ? `NPSN: ${state.lembaga.npsn}` : ""
+      ].filter(Boolean).join(" | ");
+
+      return `
+        <div class="kop-cetak-fallback">
+          ${logoSrc ? `<img src="${logoSrc}" alt="Logo" class="w-12 h-12 object-contain shrink-0" />` : ""}
+          <div class="flex-1 text-center">
+            <div class="text-base font-extrabold uppercase text-slate-950">${state.lembaga.nama}</div>
+            ${kodeLembaga ? `<div class="text-[11px] font-semibold text-slate-700">${kodeLembaga}</div>` : ""}
+            <div class="text-xs text-slate-600">${state.lembaga.alamat}</div>
+            <div class="text-[11px] font-bold text-emerald-950 mt-0.5">
+              PANITIA ${jenis} SEMESTER ${sem.toUpperCase()} — TAHUN PELAJARAN ${ta}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function uploadKopSurat(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        state.kopSurat = ev.target.result;
+        localStorage.setItem("MIDK_KOP_SURAT", state.kopSurat);
+        document.getElementById("statusKop").textContent = `Kop aktif: ${file.name}`;
+        renderDokumen();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function resetKopSurat() {
+      state.kopSurat = "";
+      localStorage.removeItem("MIDK_KOP_SURAT");
+      document.getElementById("fileKopSurat").value = "";
+      document.getElementById("statusKop").textContent = "Belum upload gambar kop (pakai kop cadangan)";
+      renderDokumen();
+    }
+
+    function uploadJadwal(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        state.jadwalUpload.namaFile = file.name;
+        state.jadwalUpload.tipeFile = file.type;
+        state.jadwalUpload.dataUrl = ev.target.result;
+        renderDokumen();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renderMenu() {
+      const wrap = document.getElementById("menuDokumen");
+      wrap.innerHTML = DAFTAR_DOKUMEN.map(item => {
+        const aktif = item.id === state.docAktif;
+        const badgeWarna = item.tahap === 3
+          ? (aktif ? "bg-amber-400 text-slate-950 font-bold" : "bg-amber-50 text-amber-800")
+          : item.tahap === 2
+            ? (aktif ? "bg-emerald-700 text-emerald-100" : "bg-emerald-50 text-emerald-800")
+            : (aktif ? "bg-emerald-700 text-emerald-100" : "bg-slate-100 text-slate-500");
+
+        return `
+          <button onclick="pilihDokumen(${item.id})"
+            class="w-full text-left px-3 py-2 rounded-lg text-xs font-medium flex items-center justify-between gap-2 transition ${
+              aktif ? "bg-emerald-800 text-white font-semibold" : "bg-slate-50 hover:bg-slate-100 text-slate-700"
+            }">
+            <span><b>${item.id}.</b> ${item.nama}</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded shrink-0 ${badgeWarna}">T${item.tahap}</span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function pilihDokumen(id) {
+      state.docAktif = id;
+      renderMenu();
+      renderEditorKhusus();
+      renderDokumen();
+    }
+
+    function renderEditorKhusus() {
+      const box = document.getElementById("editorKhusus");
+      if (state.docAktif === 4) {
+        box.classList.remove("hidden");
+        box.innerHTML = `
+          <h3 class="text-xs font-bold uppercase text-emerald-900 mb-2">Upload File Jadwal dari Kurikulum (PDF / Gambar)</h3>
+          <div class="flex flex-wrap gap-2 items-center">
+            <input type="file" accept="application/pdf,image/*" onchange="uploadJadwal(event)"
+              class="text-xs border rounded-lg p-1.5 bg-slate-50" />
+            <input type="text" value="${state.jadwalUpload.catatan}"
+              oninput="state.jadwalUpload.catatan = this.value; renderDokumen();"
+              placeholder="Keterangan jadwal..." class="flex-1 min-w-[180px] text-xs border rounded-lg px-3 py-2" />
+          </div>
+        `;
+      } else if (state.docAktif === 8) {
+        box.classList.remove("hidden");
+        box.innerHTML = `
+          <h3 class="text-xs font-bold uppercase text-emerald-900 mb-2">Edit Tata Tertib Peserta Ujian (Satu Aturan per Baris)</h3>
+          <textarea rows="6" oninput="state.tataTertib = this.value.split('\\n').map(x => x.trim()).filter(Boolean); renderDokumen();"
+            class="w-full text-xs border rounded-lg p-2.5 bg-slate-50">${state.tataTertib.join("\n")}</textarea>
+        `;
+      } else if (state.docAktif === 12) {
+        const ba = state.beritaAcara;
+        box.classList.remove("hidden");
+        box.innerHTML = `
+          <h3 class="text-xs font-bold uppercase text-emerald-900 mb-2">Isian Berita Acara Pelaksanaan Ujian</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs mb-2">
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-0.5">Ruang</label>
+              <input type="text" value="${ba.ruang}" oninput="state.beritaAcara.ruang=this.value;renderDokumen();" class="w-full border rounded-lg px-2 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-0.5">Mata Pelajaran</label>
+              <input type="text" value="${ba.mataPelajaran}" oninput="state.beritaAcara.mataPelajaran=this.value;renderDokumen();" class="w-full border rounded-lg px-2 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-0.5">Hari / Tanggal</label>
+              <input type="text" value="${ba.hariTanggal}" oninput="state.beritaAcara.hariTanggal=this.value;renderDokumen();" class="w-full border rounded-lg px-2 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-0.5">Waktu</label>
+              <input type="text" value="${ba.waktu}" oninput="state.beritaAcara.waktu=this.value;renderDokumen();" class="w-full border rounded-lg px-2 py-1.5" />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-xs mb-2">
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-0.5">Peserta Terdaftar</label>
+              <input type="number" value="${ba.jumlahTerdaftar}" oninput="state.beritaAcara.jumlahTerdaftar=this.value;renderDokumen();" class="w-full border rounded-lg px-2 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-0.5">Hadir</label>
+              <input type="number" value="${ba.jumlahHadir}" oninput="state.beritaAcara.jumlahHadir=this.value;renderDokumen();" class="w-full border rounded-lg px-2 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-0.5">Tidak Hadir</label>
+              <input type="number" value="${ba.jumlahAbsen}" oninput="state.beritaAcara.jumlahAbsen=this.value;renderDokumen();" class="w-full border rounded-lg px-2 py-1.5" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-0.5">No. Peserta Tidak Hadir</label>
+              <input type="text" value="${ba.noAbsen}" oninput="state.beritaAcara.noAbsen=this.value;renderDokumen();" class="w-full border rounded-lg px-2 py-1.5" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-0.5">Catatan Kejadian</label>
+              <input type="text" value="${ba.catatanKejadian}" oninput="state.beritaAcara.catatanKejadian=this.value;renderDokumen();" class="w-full border rounded-lg px-2 py-1.5" />
+            </div>
+          </div>
+        `;
+      } else {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+      }
+    }
+
+    function blokTtdKepala(tgl) {
+      return `
+        <div class="mt-8 flex justify-end">
+          <div class="w-60 text-center text-xs">
+            <div>${state.lembaga.kecamatan || "Sumbersuko"}, ${tgl}</div>
+            <div class="font-semibold mt-0.5">Kepala Madrasah,</div>
+            <div class="h-16"></div>
+            <div class="font-bold underline">${state.lembaga.kepala || "........................"}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBarcodes() {
+      if (typeof JsBarcode === "undefined") return;
+
+      document.querySelectorAll("svg[data-barcode]").forEach(svg => {
+        const val = svg.getAttribute("data-barcode");
+        if (!val) return;
+        try {
+          JsBarcode(svg, val, {
+            format: "CODE128",
+            width: 1.3,
+            height: 28,
+            displayValue: true,
+            fontSize: 9,
+            margin: 1
+          });
+        } catch (e) {}
+      });
+
+      document.querySelectorAll("svg[data-barcode-ttd]").forEach(svg => {
+        const val = svg.getAttribute("data-barcode-ttd");
+        if (!val) return;
+        try {
+          JsBarcode(svg, val, {
+            format: "CODE128",
+            width: 1.15,
+            height: 22,
+            displayValue: true,
+            fontSize: 8,
+            margin: 1
+          });
+        } catch (e) {}
+      });
+    }
+
+    function buatTabelDaftarHadirKelas(kelasLabel, daftarSiswa, jenis, ta, sem, tgl) {
+      return `
+        <div class="halaman-kelas">
+          <h2 class="text-center font-bold text-base uppercase underline mb-1">DAFTAR HADIR PESERTA ${jenis}</h2>
+          <p class="text-center text-xs mb-3">
+            Semester ${sem} — Tahun Pelajaran ${ta} | <b>Kelas: ${kelasLabel}</b> (Jumlah: ${daftarSiswa.length} Siswa)
+          </p>
+          <table class="w-full text-xs border-collapse border border-slate-800">
+            <thead>
+              <tr class="bg-emerald-50">
+                <th class="border border-slate-800 p-1.5 w-10">No</th>
+                <th class="border border-slate-800 p-1.5 w-24">No. Induk</th>
+                <th class="border border-slate-800 p-1.5 text-left">Nama Peserta</th>
+                <th class="border border-slate-800 p-1.5 w-16">Kelas</th>
+                <th class="border border-slate-800 p-1.5 w-36">Tanda Tangan</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${daftarSiswa.map((s, idx) => `
+                <tr>
+                  <td class="border border-slate-800 p-1.5 text-center">${idx + 1}</td>
+                  <td class="border border-slate-800 p-1.5 text-center">${s.noInduk || "-"}</td>
+                  <td class="border border-slate-800 p-1.5 font-semibold">${s.nama}</td>
+                  <td class="border border-slate-800 p-1.5 text-center">${s.kelas || "-"}</td>
+                  <td class="border border-slate-800 p-1.5 text-[10px] text-slate-500">${idx + 1}. ................</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+          ${blokTtdKepala(tgl)}
+        </div>
+      `;
+    }
+
+    function renderDokumen() {
+      const jenis = document.getElementById("jenisUjian").value;
+      const ta = document.getElementById("tahunAjaran").value;
+      const sem = document.getElementById("semesterUjian").value;
+      const tgl = document.getElementById("tglMulai").value || "2026-12-07";
+      const klsFilter = document.getElementById("filterKelas").value;
+      const siswaList = siswaAktifTersaring();
+      const kop = renderKopSurat();
+      let isi = "";
+
+      if (state.docAktif === 1) {
+        isi = `
+          <h2 class="text-center font-bold text-base uppercase underline">KEPUTUSAN KEPALA MADRASAH</h2>
+          <p class="text-center text-xs mb-4">Tentang Pembentukan Panitia ${jenis} Semester ${sem} Tahun Pelajaran ${ta}</p>
+          <p class="text-xs leading-relaxed mb-3">
+            Menimbang bahwa demi kelancaran dan ketertiban pelaksanaan ${jenis} Semester ${sem} Tahun Pelajaran ${ta} di ${state.lembaga.nama}, dipandang perlu menetapkan susunan panitia ujian.
+          </p>
+          <table class="w-full text-xs border-collapse border border-slate-800">
+            <thead>
+              <tr class="bg-slate-100">
+                <th class="border border-slate-800 p-2 w-10">No</th>
+                <th class="border border-slate-800 p-2 text-left">Nama Pegawai / Guru</th>
+                <th class="border border-slate-800 p-2 text-left">Jabatan / Tugas Kepanitiaan</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${state.pegawai.map((p, idx) => `
+                <tr>
+                  <td class="border border-slate-800 p-2 text-center">${idx + 1}</td>
+                  <td class="border border-slate-800 p-2 font-semibold">${p.nama}</td>
+                  <td class="border border-slate-800 p-2">${p.jabatan}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+          ${blokTtdKepala(tgl)}
+        `;
+      } else if (state.docAktif === 2) {
+        isi = `
+          <h2 class="text-center font-bold text-base uppercase underline mb-1">PROGRAM KERJA PANITIA ${jenis}</h2>
+          <p class="text-center text-xs mb-4">Semester ${sem} — Tahun Pelajaran ${ta}</p>
+          <table class="w-full text-xs border-collapse border border-slate-800">
+            <thead>
+              <tr class="bg-slate-100">
+                <th class="border border-slate-800 p-2 w-10">No</th>
+                <th class="border border-slate-800 p-2 text-left">Bidang Kerja</th>
+                <th class="border border-slate-800 p-2 text-left">Program & Uraian Kegiatan</th>
+                <th class="border border-slate-800 p-2 text-left">Pelaksana</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td class="border border-slate-800 p-2 text-center">1</td><td class="border border-slate-800 p-2 font-semibold">Kesekretariatan</td><td class="border border-slate-800 p-2">Penyusunan SK panitia, kartu peserta, daftar hadir, berita acara & arsip ujian</td><td class="border border-slate-800 p-2">Sekretaris</td></tr>
+              <tr><td class="border border-slate-800 p-2 text-center">2</td><td class="border border-slate-800 p-2 font-semibold">Naskah & Jadwal</td><td class="border border-slate-800 p-2">Koordinasi jadwal kurikulum, penyiapan naskah soal & penggandaan</td><td class="border border-slate-800 p-2">Tim Kurikulum</td></tr>
+              <tr><td class="border border-slate-800 p-2 text-center">3</td><td class="border border-slate-800 p-2 font-semibold">Perlengkapan Ruang</td><td class="border border-slate-800 p-2">Penataan ruang ujian, denah duduk, nomor bangku & nomor ruang</td><td class="border border-slate-800 p-2">Sie Perlengkapan</td></tr>
+              <tr><td class="border border-slate-800 p-2 text-center">4</td><td class="border border-slate-800 p-2 font-semibold">Pengawasan & Pelaporan</td><td class="border border-slate-800 p-2">Pengaturan jadwal pengawas, ketertiban ruang, rekap & arsip tahunan</td><td class="border border-slate-800 p-2">Ketua Panitia</td></tr>
+            </tbody>
+          </table>
+          ${blokTtdKepala(tgl)}
+        `;
+      } else if (state.docAktif === 3) {
+        isi = `
+          <h2 class="text-center font-bold text-base uppercase underline mb-1">AGENDA KEGIATAN ${jenis}</h2>
+          <p class="text-center text-xs mb-4">Semester ${sem} — Tahun Pelajaran ${ta}</p>
+          <table class="w-full text-xs border-collapse border border-slate-800">
+            <thead>
+              <tr class="bg-slate-100">
+                <th class="border border-slate-800 p-2 w-10">No</th>
+                <th class="border border-slate-800 p-2 text-left">Kegiatan</th>
+                <th class="border border-slate-800 p-2 text-left">Waktu Pelaksanaan</th>
+                <th class="border border-slate-800 p-2 text-left">Keterangan</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td class="border border-slate-800 p-2 text-center">1</td><td class="border border-slate-800 p-2">Rapat Koordinasi & Penerbitan SK Panitia</td><td class="border border-slate-800 p-2">Sebelum Hari H</td><td class="border border-slate-800 p-2">Penetapan panitia</td></tr>
+              <tr><td class="border border-slate-800 p-2 text-center">2</td><td class="border border-slate-800 p-2">Penerimaan Jadwal & Naskah dari Kurikulum</td><td class="border border-slate-800 p-2">H-7 Pelaksanaan</td><td class="border border-slate-800 p-2">Cek kelengkapan</td></tr>
+              <tr><td class="border border-slate-800 p-2 text-center">3</td><td class="border border-slate-800 p-2">Penataan Ruang, Nomor Bangku & Denah</td><td class="border border-slate-800 p-2">H-1 Pelaksanaan</td><td class="border border-slate-800 p-2">Siap ujian</td></tr>
+              <tr><td class="border border-slate-800 p-2 text-center">4</td><td class="border border-slate-800 p-2">Pelaksanaan ${jenis}</td><td class="border border-slate-800 p-2">Mulai ${tgl}</td><td class="border border-slate-800 p-2">Sesuai jadwal</td></tr>
+              <tr><td class="border border-slate-800 p-2 text-center">5</td><td class="border border-slate-800 p-2">Pengarsipan Digital Tahunan</td><td class="border border-slate-800 p-2">Selesai Ujian</td><td class="border border-slate-800 p-2">Simpan ke Arsip Ujian</td></tr>
+            </tbody>
+          </table>
+          ${blokTtdKepala(tgl)}
+        `;
+      } else if (state.docAktif === 4) {
+        let tampilanJadwal = `
+          <div class="p-8 border-2 border-dashed border-slate-300 rounded-xl text-center text-xs text-slate-500">
+            Belum ada file jadwal yang di-upload. Gunakan tombol <b>Choose File</b> di atas untuk mengunggah file jadwal (PDF/Gambar) dari Kurikulum.
+          </div>
+        `;
+        if (state.jadwalUpload.dataUrl) {
+          if ((state.jadwalUpload.tipeFile || "").includes("pdf")) {
+            tampilanJadwal = `<iframe src="${state.jadwalUpload.dataUrl}" class="w-full h-[520px] border rounded-lg"></iframe>`;
+          } else {
+            tampilanJadwal = `<img src="${state.jadwalUpload.dataUrl}" alt="Jadwal Ujian" class="w-full max-h-[560px] object-contain mx-auto border rounded-lg" />`;
+          }
+        }
+        isi = `
+          <h2 class="text-center font-bold text-base uppercase underline mb-1">JADWAL ${jenis} (DOKUMEN KURIKULUM)</h2>
+          <p class="text-center text-xs text-slate-600 mb-3">
+            ${state.jadwalUpload.catatan} ${state.jadwalUpload.namaFile ? `— <b>${state.jadwalUpload.namaFile}</b>` : ""}
+          </p>
+          ${tampilanJadwal}
+        `;
+      } else if (state.docAktif === 5) {
+        isi = `
+          <h2 class="text-center font-bold text-base uppercase underline mb-1">DAFTAR PESERTA ${jenis}</h2>
+          <p class="text-center text-xs mb-3">Semester ${sem} — Tahun Pelajaran ${ta} ${klsFilter !== "SEMUA" ? `(Kelas ${klsFilter})` : "(Semua Kelas Aktif)"}</p>
+          <table class="w-full text-xs border-collapse border border-slate-800">
+            <thead>
+              <tr class="bg-slate-100">
+                <th class="border border-slate-800 p-1.5 w-10">No</th>
+                <th class="border border-slate-800 p-1.5">No. Induk</th>
+                <th class="border border-slate-800 p-1.5">NISN</th>
+                <th class="border border-slate-800 p-1.5 text-left">Nama Peserta</th>
+                <th class="border border-slate-800 p-1.5 w-20">Kelas</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${siswaList.map((s, idx) => `
+                <tr>
+                  <td class="border border-slate-800 p-1.5 text-center">${idx + 1}</td>
+                  <td class="border border-slate-800 p-1.5 text-center">${s.noInduk || "-"}</td>
+                  <td class="border border-slate-800 p-1.5 text-center">${s.nisn || "-"}</td>
+                  <td class="border border-slate-800 p-1.5 font-semibold">${s.nama}</td>
+                  <td class="border border-slate-800 p-1.5 text-center">${s.kelas || "-"}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+          ${blokTtdKepala(tgl)}
+        `;
+      } else if (state.docAktif === 6) {
+        const kodeKepsek = `KS-${(state.lembaga.kepala || "MDK").replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 12) || "MDK"}`;
+        isi = `
+          <h2 class="text-center font-bold text-base uppercase underline mb-1">KARTU PESERTA ${jenis}</h2>
+          <p class="text-center text-xs mb-4">Semester ${sem} — Tahun Pelajaran ${ta} ${klsFilter !== "SEMUA" ? `(Kelas ${klsFilter})` : ""}</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            ${siswaList.map((s, idx) => {
+              const fotoUrl = driveKeThumbnail(s.foto, "w200");
+              const kodeBar = s.barcode || s.noInduk || s.nisn || `PST${String(idx + 1).padStart(3, "0")}`;
+              return `
+                <div class="kartu-peserta flex flex-col justify-between bg-amber-50/25">
+                  <div class="kartu-header">
+                    <div class="text-[11px] font-extrabold uppercase tracking-wide">${state.lembaga.nama}</div>
+                    <div class="text-[10px] font-bold text-amber-200">KARTU PESERTA ${jenis} — TP ${ta}</div>
+                  </div>
+                  <div class="p-2.5 flex items-start gap-2.5">
+                    <div class="w-16 h-20 border border-emerald-800 rounded overflow-hidden bg-white flex items-center justify-center shrink-0">
+                      ${fotoUrl
+                        ? `<img src="${fotoUrl}" alt="${s.nama}" class="w-full h-full object-cover" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
+                           <span class="hidden text-[9px] text-slate-500 text-center p-1">Foto</span>`
+                        : `<span class="text-[9px] text-slate-500 text-center p-1">Foto<br/>3x4</span>`
+                      }
+                    </div>
+                    <div class="flex-1 text-[11px] leading-snug">
+                      <div><span class="text-slate-500">No. Ujian:</span> <b class="text-emerald-950">${String(idx + 1).padStart(3, "0")}</b></div>
+                      <div><span class="text-slate-500">Nama:</span> <b class="uppercase">${s.nama}</b></div>
+                      <div><span class="text-slate-500">NIS / NISN:</span> ${s.noInduk || "-"} / ${s.nisn || "-"}</div>
+                      <div><span class="text-slate-500">Kelas:</span> <span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-950 font-bold">${s.kelas || "-"}</span></div>
+                    </div>
+                  </div>
+                  <div class="px-2.5 pb-2 pt-1.5 border-t border-dashed border-emerald-700/40 flex items-end justify-between gap-2 bg-white">
+                    <div>
+                      <div class="text-[8px] font-semibold text-slate-500 uppercase">Kode Peserta</div>
+                      <svg data-barcode="${kodeBar}" class="max-w-[125px] h-8"></svg>
+                    </div>
+                    <div class="text-center shrink-0">
+                      <div class="text-[8px] font-semibold text-slate-600">Kepala Madrasah</div>
+                      <svg data-barcode-ttd="${kodeKepsek}" class="max-w-[115px] h-7"></svg>
+                      <div class="text-[8px] font-bold text-slate-800">${state.lembaga.kepala || "Kepala Madrasah"}</div>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+      } else if (state.docAktif === 7) {
+        if (klsFilter === "SEMUA") {
+          const grup = {};
+          siswaAktifSemua().forEach(s => {
+            const k = String(s.kelas || "Tanpa Kelas").trim();
+            if (!grup[k]) grup[k] = [];
+            grup[k].push(s);
+          });
+          const daftarKelas = Object.keys(grup).sort();
+          isi = daftarKelas.map(k => buatTabelDaftarHadirKelas(k, grup[k], jenis, ta, sem, tgl)).join("");
+        } else {
+          isi = buatTabelDaftarHadirKelas(klsFilter, siswaList, jenis, ta, sem, tgl);
+        }
+      } else if (state.docAktif === 8) {
+        isi = `
+          <h2 class="text-center font-bold text-base uppercase underline mb-1">TATA TERTIB PESERTA ${jenis}</h2>
+          <p class="text-center text-xs mb-4">${state.lembaga.nama} — Semester ${sem} Tahun Pelajaran ${ta}</p>
+          <ol class="list-decimal list-inside space-y-2 text-xs leading-relaxed">
+            ${state.tataTertib.map(t => `<li>${t}</li>`).join("")}
+          </ol>
+          ${blokTtdKepala(tgl)}
+        `;
+      } else if (state.docAktif === 9) {
+        const rekapKelas = {};
+        siswaAktifSemua().forEach(s => {
+          const k = String(s.kelas || "Tanpa Kelas").trim();
+          rekapKelas[k] = (rekapKelas[k] || 0) + 1;
+        });
+        const daftarKelas = Object.keys(rekapKelas).sort();
+
+        isi = `
+          <h2 class="text-center font-bold text-base uppercase underline mb-1">DAFTAR SISWA MENGIKUTI ${jenis}</h2>
+          <p class="text-center text-xs mb-4">Semester ${sem} — Tahun Pelajaran ${ta}</p>
+
+          <div class="mb-5">
+            <h3 class="text-xs font-bold mb-1.5">A. Rekapitulasi Jumlah Peserta per Kelas</h3>
+            <table class="w-full text-xs border-collapse border border-slate-800">
+              <thead>
+                <tr class="bg-slate-100">
+                  <th class="border border-slate-800 p-1.5 w-10">No</th>
+                  <th class="border border-slate-800 p-1.5 text-left">Kelas / Rombel</th>
+                  <th class="border border-slate-800 p-1.5 w-28">Jumlah Siswa</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${daftarKelas.map((k, i) => `
+                  <tr>
+                    <td class="border border-slate-800 p-1.5 text-center">${i + 1}</td>
+                    <td class="border border-slate-800 p-1.5 font-semibold">${k}</td>
+                    <td class="border border-slate-800 p-1.5 text-center">${rekapKelas[k]}</td>
+                  </tr>
+                `).join("")}
+                <tr class="bg-slate-50 font-bold">
+                  <td colspan="2" class="border border-slate-800 p-1.5 text-right">Total Peserta Aktif</td>
+                  <td class="border border-slate-800 p-1.5 text-center">${daftarKelas.reduce((a, k) => a + rekapKelas[k], 0)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div>
+            <h3 class="text-xs font-bold mb-1.5">B. Rincian Siswa Mengikuti Ujian ${klsFilter !== "SEMUA" ? `(Kelas ${klsFilter})` : "(Semua Kelas Aktif)"}</h3>
+            <table class="w-full text-xs border-collapse border border-slate-800">
+              <thead>
+                <tr class="bg-slate-100">
+                  <th class="border border-slate-800 p-1.5 w-10">No</th>
+                  <th class="border border-slate-800 p-1.5">No. Induk</th>
+                  <th class="border border-slate-800 p-1.5 text-left">Nama Siswa</th>
+                  <th class="border border-slate-800 p-1.5 w-20">Kelas</th>
+                  <th class="border border-slate-800 p-1.5 w-24">Keterangan</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${siswaList.map((s, idx) => `
+                  <tr>
+                    <td class="border border-slate-800 p-1.5 text-center">${idx + 1}</td>
+                    <td class="border border-slate-800 p-1.5 text-center">${s.noInduk || "-"}</td>
+                    <td class="border border-slate-800 p-1.5 font-semibold">${s.nama}</td>
+                    <td class="border border-slate-800 p-1.5 text-center">${s.kelas || "-"}</td>
+                    <td class="border border-slate-800 p-1.5 text-center">Mengikuti</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+          ${blokTtdKepala(tgl)}
+        `;
+      } else if (state.docAktif === 10) {
+        const daftarPengawas = state.pegawai.length ? state.pegawai : [{ nama: "Pengawas 1", jabatan: "Pengawas Ruang" }];
+        isi = `
+          <h2 class="text-center font-bold text-base uppercase underline mb-1">JADWAL PENGAWAS ${jenis}</h2>
+          <p class="text-center text-xs mb-4">Semester ${sem} — Tahun Pelajaran ${ta} (Mulai: ${tgl})</p>
+          <table class="w-full text-xs border-collapse border border-slate-800">
+            <thead>
+              <tr class="bg-slate-100">
+                <th class="border border-slate-800 p-1.5 w-10">No</th>
+                <th class="border border-slate-800 p-1.5 text-left">Nama Guru / Pengawas</th>
+                <th class="border border-slate-800 p-1.5 text-left">Jabatan</th>
+                <th class="border border-slate-800 p-1.5 w-28">Ruang</th>
+                <th class="border border-slate-800 p-1.5 w-32">Hari / Sesi</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${daftarPengawas.map((p, i) => `
+                <tr>
+                  <td class="border border-slate-800 p-2 text-center">${i + 1}</td>
+                  <td class="border border-slate-800 p-2 font-semibold">${p.nama}</td>
+                  <td class="border border-slate-800 p-2">${p.jabatan || "Pengawas"}</td>
+                  <td class="border border-slate-800 p-2 text-center">Ruang ${String((i % 3) + 1).padStart(2, "0")}</td>
+                  <td class="border border-slate-800 p-2 text-center">Sesi ${((i % 2) + 1)}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+          ${blokTtdKepala(tgl)}
+        `;
+      } else if (state.docAktif === 11) {
+        const daftarPengawas = state.pegawai.length ? state.pegawai : [{ nama: "Pengawas 1", jabatan: "Pengawas Ruang" }];
+        isi = `
+          <h2 class="text-center font-bold text-base uppercase underline mb-1">DAFTAR HADIR PENGAWAS ${jenis}</h2>
+          <p class="text-center text-xs mb-4">Semester ${sem} — Tahun Pelajaran ${ta} (Tanggal: ${tgl})</p>
+          <table class="w-full text-xs border-collapse border border-slate-800">
+            <thead>
+              <tr class="bg-slate-100">
+                <th class="border border-slate-800 p-1.5 w-10">No</th>
+                <th class="border border-slate-800 p-1.5 text-left">Nama Pengawas</th>
+                <th class="border border-slate-800 p-1.5 w-24">Ruang</th>
+                <th class="border border-slate-800 p-1.5 w-28">Jam Hadir</th>
+                <th class="border border-slate-800 p-1.5 w-36">Tanda Tangan</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${daftarPengawas.map((p, i) => `
+                <tr>
+                  <td class="border border-slate-800 p-2 text-center">${i + 1}</td>
+                  <td class="border border-slate-800 p-2 font-semibold">${p.nama}</td>
+                  <td class="border border-slate-800 p-2 text-center">Ruang ${String((i % 3) + 1).padStart(2, "0")}</td>
+                  <td class="border border-slate-800 p-2 text-center">...... : ......</td>
+                  <td class="border border-slate-800 p-2 text-[10px] text-slate-500">${i + 1}. ................</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+          ${blokTtdKepala(tgl)}
+        `;
+      } else if (state.docAktif === 12) {
+        const ba = state.beritaAcara;
+        const p1 = state.pegawai[1]?.nama || "Pengawas 1";
+        const p2 = state.pegawai[2]?.nama || "Pengawas 2";
+        isi = `
+          <h2 class="text-center font-bold text-base uppercase underline mb-1">BERITA ACARA PELAKSANAAN ${jenis}</h2>
+          <p class="text-center text-xs mb-4">${state.lembaga.nama} — Semester ${sem} Tahun Pelajaran ${ta}</p>
+
+          <p class="text-xs leading-relaxed mb-3">
+            Pada hari/tanggal <b>${ba.hariTanggal}</b> pukul <b>${ba.waktu}</b> di <b>${ba.ruang}</b> ${state.lembaga.nama}, telah diselenggarakan ${jenis} mata pelajaran <b>${ba.mataPelajaran}</b> dengan rincian sebagai berikut:
+          </p>
+
+          <table class="w-full text-xs border-collapse border border-slate-800 mb-3">
+            <tbody>
+              <tr><td class="border border-slate-800 p-2 w-56 font-semibold">Jumlah Peserta Terdaftar</td><td class="border border-slate-800 p-2">${ba.jumlahTerdaftar} siswa</td></tr>
+              <tr><td class="border border-slate-800 p-2 font-semibold">Jumlah Peserta Hadir</td><td class="border border-slate-800 p-2">${ba.jumlahHadir} siswa</td></tr>
+              <tr><td class="border border-slate-800 p-2 font-semibold">Jumlah Peserta Tidak Hadir</td><td class="border border-slate-800 p-2">${ba.jumlahAbsen} siswa</td></tr>
+              <tr><td class="border border-slate-800 p-2 font-semibold">Nomor Peserta Tidak Hadir</td><td class="border border-slate-800 p-2">${ba.noAbsen || "-"}</td></tr>
+              <tr><td class="border border-slate-800 p-2 font-semibold">Catatan / Kejadian Selama Ujian</td><td class="border border-slate-800 p-2">${ba.catatanKejadian || "-"}</td></tr>
+            </tbody>
+          </table>
+
+          <p class="text-xs leading-relaxed mb-5">
+            Demikian berita acara ini dibuat dengan sebenar-benarnya untuk dipergunakan sebagaimana mestinya.
+          </p>
+
+          <div class="grid grid-cols-2 gap-6 text-xs text-center mt-6">
+            <div>
+              <div>Pengawas Ruang I,</div>
+              <div class="h-14"></div>
+              <div class="font-bold underline">${p1}</div>
+            </div>
+            <div>
+              <div>Pengawas Ruang II,</div>
+              <div class="h-14"></div>
+              <div class="font-bold underline">${p2}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      document.getElementById("lembarCetak").innerHTML = `${kop}${isi}`;
+      renderBarcodes();
+    }
+
+    function simpanArsipUjian() {
+      const jenis = document.getElementById("jenisUjian").value;
+      const ta = document.getElementById("tahunAjaran").value;
+      const sem = document.getElementById("semesterUjian").value;
+      const tglSimpan = new Date().toISOString().slice(0, 10);
+      const idArsip = `ARSIP-${ta.replace(/\//g, "-")}-${jenis}-${sem}-${Date.now().toString().slice(-4)}`;
+
+      const record = {
+        ID_Arsip: idArsip,
+        Tahun_Pelajaran: ta,
+        Jenis_Ujian: jenis,
+        Semester: sem,
+        Tanggal_Simpan: tglSimpan,
+        Data_JSON: JSON.stringify({
+          jenis, ta, sem,
+          tglMulai: document.getElementById("tglMulai").value,
+          kopSurat: state.kopSurat,
+          jadwalUpload: state.jadwalUpload,
+          tataTertib: state.tataTertib,
+          beritaAcara: state.beritaAcara,
+          pegawai: state.pegawai,
+          siswa: state.siswa
+        })
+      };
+
+      state.arsip.unshift(record);
+      localStorage.setItem("MIDK_ARSIP_UJIAN", JSON.stringify(state.arsip));
+      muatSelectArsip();
+      alert(`Arsip tersimpan: ${idArsip}`);
+
+      if (state.gasUrl) {
+        fetch(state.gasUrl, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "simpanArsipUjian", payload: record })
+        }).catch(() => {});
+      }
+    }
+
+    function muatSelectArsip() {
+      const sel = document.getElementById("selectArsip");
+      sel.innerHTML = `<option value="">-- Pilih Arsip Tersimpan (${state.arsip.length}) --</option>` +
+        state.arsip.map((item, i) =>
+          `<option value="${i}">${item.Tahun_Pelajaran} | ${item.Jenis_Ujian} (${item.Semester}) — ${item.Tanggal_Simpan}</option>`
+        ).join("");
+    }
+
+    function bukaArsip() {
+      const idx = document.getElementById("selectArsip").value;
+      if (idx === "") return;
+      const rec = state.arsip[idx];
+      if (!rec) return;
+      try {
+        const d = JSON.parse(rec.Data_JSON);
+        document.getElementById("jenisUjian").value = d.jenis || "ASAS";
+        document.getElementById("tahunAjaran").value = d.ta || "2026/2027";
+        document.getElementById("semesterUjian").value = d.sem || "Ganjil";
+        if (d.tglMulai) document.getElementById("tglMulai").value = d.tglMulai;
+        if (d.kopSurat) {
+          state.kopSurat = d.kopSurat;
+          localStorage.setItem("MIDK_KOP_SURAT", d.kopSurat);
+          document.getElementById("statusKop").textContent = "Kop dimuat dari arsip";
+        }
+        if (d.jadwalUpload) state.jadwalUpload = d.jadwalUpload;
+        if (Array.isArray(d.tataTertib) && d.tataTertib.length) state.tataTertib = d.tataTertib;
+        if (d.beritaAcara) state.beritaAcara = { ...state.beritaAcara, ...d.beritaAcara };
+        if (Array.isArray(d.pegawai) && d.pegawai.length) state.pegawai = d.pegawai;
+        if (Array.isArray(d.siswa) && d.siswa.length) {
+          state.siswa = d.siswa;
+          isiFilterKelas();
+        }
+        renderEditorKhusus();
+        renderDokumen();
+        alert(`Arsip ${rec.ID_Arsip} berhasil dibuka.`);
+      } catch (e) {
+        alert("Data arsip tidak bisa dibaca.");
+      }
+    }
+
+    async function tarikDataSpreadsheet() {
+      const badge = document.getElementById("badgeKoneksi");
+      if (!state.gasUrl) {
+        badge.textContent = "Mode Lokal";
+        renderLogoWeb();
+        isiFilterKelas();
+        renderDokumen();
+        return;
+      }
+      try {
+        badge.textContent = "Menghubungkan...";
+        const res = await fetch(`${state.gasUrl}?action=getDataUjian`);
+        const data = await res.json();
+        if (data.ok) {
+          if (data.lembaga) state.lembaga = { ...state.lembaga, ...data.lembaga };
+          if (Array.isArray(data.pegawai) && data.pegawai.length) state.pegawai = data.pegawai;
+          if (Array.isArray(data.siswa) && data.siswa.length) state.siswa = data.siswa;
+          if (Array.isArray(data.arsipUjian) && data.arsipUjian.length) {
+            state.arsip = data.arsipUjian;
+            localStorage.setItem("MIDK_ARSIP_UJIAN", JSON.stringify(state.arsip));
+            muatSelectArsip();
+          }
+          badge.textContent = "Terhubung Sheet";
+        } else {
+          badge.textContent = "Cek Sheet";
+        }
+      } catch (err) {
+        badge.textContent = "Offline / Cadangan";
+      }
+      renderLogoWeb();
+      isiFilterKelas();
+      renderEditorKhusus();
+      renderDokumen();
+    }
+
+    if (state.kopSurat) {
+      document.getElementById("statusKop").textContent = "Kop tersimpan dari sesi sebelumnya";
+    }
+    muatSelectArsip();
+    renderMenu();
+    renderLogoWeb();
+    isiFilterKelas();
+    renderEditorKhusus();
+    renderDokumen();
+    tarikDataSpreadsheet();
+  </script>
+</body>
+</html>
