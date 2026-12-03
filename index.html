@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Perlengkapan Ujian ASAS / ASTS — Tahap 4 (Lengkap 1–16)</title>
+  <title>Perlengkapan Ujian ASAS / ASTS — Lengkap 1–16</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
   <style>
@@ -57,7 +57,9 @@
       background: linear-gradient(90deg, #065f46 0%, #047857 70%, #d97706 100%);
       color: #ffffff;
       padding: 6px 10px;
-      text-align: center;
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
 
     .label-bangku {
@@ -247,7 +249,7 @@
     ];
 
     let state = {
-      docAktif: 15,
+      docAktif: 6,
       gasUrl: localStorage.getItem("MIDK_GAS_URL") || DEFAULT_GAS_URL,
       kopSurat: localStorage.getItem("MIDK_KOP_SURAT") || "",
       lembaga: {
@@ -327,6 +329,23 @@
         return `https://drive.google.com/thumbnail?id=${match[1]}&sz=${sz}`;
       }
       return url;
+    }
+
+    function renderLogoBadge(ukuranClass = "w-8 h-8", teksClass = "text-[10px]") {
+      const urlLogo = driveKeThumbnail(state.lembaga.logoDrive, "w200");
+      if (urlLogo) {
+        return `
+          <div class="${ukuranClass} rounded-md bg-white p-0.5 flex items-center justify-center shrink-0 overflow-hidden border border-emerald-900/20">
+            <img src="${urlLogo}" alt="Logo MI" class="w-full h-full object-contain" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
+            <span class="hidden ${teksClass} font-extrabold text-emerald-950">MDK</span>
+          </div>
+        `;
+      }
+      return `
+        <div class="${ukuranClass} rounded-md bg-white p-0.5 flex items-center justify-center shrink-0 border border-emerald-900/20">
+          <span class="${teksClass} font-extrabold text-emerald-950">MDK</span>
+        </div>
+      `;
     }
 
     function siswaAktifSemua() {
@@ -649,6 +668,7 @@
 
       if (state.docAktif === 6) {
         const kodeKepsek = `KS-${(state.lembaga.kepala || "MDK").replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 12) || "MDK"}`;
+        const logoKartu = renderLogoBadge("w-8 h-8", "text-[10px]");
         wadah.innerHTML = `
           <h2 class="text-center font-bold text-base uppercase underline mb-1">KARTU PESERTA ${jenis}</h2>
           <p class="text-center text-xs mb-4">Semester ${sem} — Tahun Pelajaran ${ta} ${klsFilter !== "SEMUA" ? `(Kelas ${klsFilter})` : ""}</p>
@@ -659,8 +679,11 @@
               return `
                 <div class="kartu-peserta flex flex-col justify-between bg-amber-50/25">
                   <div class="kartu-header">
-                    <div class="text-[11px] font-extrabold uppercase tracking-wide">${state.lembaga.nama}</div>
-                    <div class="text-[10px] font-bold text-amber-200">KARTU PESERTA ${jenis} — TP ${ta}</div>
+                    ${logoKartu}
+                    <div class="flex-1 text-center">
+                      <div class="text-[11px] font-extrabold uppercase tracking-wide leading-tight">${state.lembaga.nama}</div>
+                      <div class="text-[10px] font-bold text-amber-200 leading-tight">KARTU PESERTA ${jenis} — TP ${ta}</div>
+                    </div>
                   </div>
                   <div class="p-2.5 flex items-start gap-2.5">
                     <div class="w-16 h-20 border border-emerald-800 rounded overflow-hidden bg-white flex items-center justify-center shrink-0">
@@ -1005,6 +1028,7 @@
           ${tampilanDenahDuduk}
         `;
       } else if (state.docAktif === 15) {
+        const logoBangku = renderLogoBadge("w-7 h-7", "text-[9px]");
         isi = `
           <h2 class="text-center font-bold text-base uppercase underline mb-1">NOMOR BANGKU PESERTA ${jenis}</h2>
           <p class="text-center text-xs mb-4">Semester ${sem} — Tahun Pelajaran ${ta} ${klsFilter !== "SEMUA" ? `(Kelas ${klsFilter})` : ""}</p>
@@ -1013,7 +1037,13 @@
               const noUjian = String(idx + 1).padStart(3, "0");
               return `
                 <div class="label-bangku text-center flex flex-col justify-between">
-                  <div class="text-[10px] font-bold uppercase text-slate-600">${jenis} — TP ${ta}</div>
+                  <div class="flex items-center justify-center gap-1.5">
+                    ${logoBangku}
+                    <div class="text-left leading-tight">
+                      <div class="text-[9px] font-extrabold uppercase text-emerald-950 truncate max-w-[125px]">${state.lembaga.nama}</div>
+                      <div class="text-[9px] font-bold uppercase text-slate-600">${jenis} — TP ${ta}</div>
+                    </div>
+                  </div>
                   <div class="text-2xl font-extrabold text-emerald-950 my-1 tracking-wider">${noUjian}</div>
                   <div class="text-xs font-bold uppercase text-slate-900 truncate">${s.nama}</div>
                   <div class="text-[10px] text-slate-600 mt-0.5">Kelas: <b>${s.kelas || "-"}</b> | NIS: ${s.noInduk || "-"}</div>
